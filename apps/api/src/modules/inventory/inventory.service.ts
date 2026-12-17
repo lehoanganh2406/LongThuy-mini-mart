@@ -164,6 +164,57 @@ export class InventoryService {
     return created;
   }
 
+  /**
+   * Hoàn kho cho một chứng từ đã xuất (vd. hủy đơn): ghi movement ngược dấu trên ĐÚNG các lô đã trừ.
+   * Không sửa/xóa movement cũ — sổ kho chỉ ghi thêm.
+   */
+  async reverseIssue(
+    tx: Tx,
+    p: { tenantId: string; storeId: string; refType: string; refId: string; type: 'sale_return' | 'transfer_in'; note?: string; createdBy?: string },
+  ) {
+    const original = await tx
+      .select()
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.tenantId, p.tenantId),
+          eq(stockMovements.refType, p.refType),
+          eq(stockMovements.refId, p.refId),
+          sql`${stockMovements.quantity} < 0`,
+        ),
+      );
+    if (original.length === 0) return 0;
+    const now = new Date();
+    await tx.insert(stockMovements).values(
+      original.map((m) => ({
+        tenantId: m.tenantId,
+        storeId: m.storeId,
+        productId: m.productId,
+        lotId: m.lotId,
+        type: p.type,
+        quantity: fromMilli(-toMilli(m.quantity)),
+        unitCost: m.unitCost,
+        refType: p.refType,
+        refId: p.refId,
+        note: p.note,
+        createdBy: p.createdBy,
+        occurredAt: now,
+      })),
+    );
+    return original.length;
+  }
+
+  /** Các sản phẩm đang tồn âm trong danh sách — để cảnh báo lệch kho sau khi bán. */
+  async negativeProducts(tx: Tx, storeId: string, productIds: string[]) {
+    if (productIds.length === 0) return [];
+    const { rows } = await tx.execute<{ productId: string; quantity: string }>(sql`
+      SELECT product_id AS "productId", SUM(quantity)::text AS quantity FROM stock_balances
+      WHERE store_id = ${storeId} AND product_id IN (${sql.join(productIds.map((id) => sql`${id}`), sql`, `)})
+      GROUP BY product_id HAVING SUM(quantity) < 0
+    `);
+    return rows;
+  }
+
   /** Nhập kho vào một lô MỚI (phiếu nhập, tồn đầu kỳ). Trả về id lô. */
   async receive(
     tx: Tx,

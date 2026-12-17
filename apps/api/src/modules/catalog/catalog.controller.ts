@@ -83,6 +83,13 @@ export class CatalogController {
     return this.catalog.addBarcode(user.tenantId, id, body);
   }
 
+  /** Danh mục cho POS chạy offline (cache IndexedDB). */
+  @Get('stores/:storeId/pos/catalog')
+  async posCatalog(@CurrentUser() user: AuthUser, @Param('storeId', ParseUUIDPipe) storeId: string) {
+    await this.access.assert(user, storeId);
+    return this.catalog.posCatalog(user.tenantId, storeId);
+  }
+
   /** POS quét mã: trả về sản phẩm, quy cách, giá áp dụng tại cửa hàng. */
   @Get('stores/:storeId/scan/:code')
   async scan(

@@ -1,4 +1,4 @@
-# API (tuần 1–4)
+# API
 
 Gốc: `http://localhost:3001/api`. Mọi route cần `Authorization: Bearer <token>` trừ `POST /auth/login` và `GET /health`.
 Số lượng trả về dạng chuỗi 3 chữ số thập phân (`"48.000"`) để không mất chính xác; tiền là số nguyên VND.
@@ -40,6 +40,66 @@ Vai trò theo cửa hàng: `owner`, `manager`, `cashier`, `stock_keeper`.
 | GET | `/stores/:storeId/stock/movements?productId=` | owner, manager, stock_keeper — thẻ kho |
 | POST | `/stores/:storeId/stock/write-offs` | owner, manager, stock_keeper — hủy hàng theo lô, ghi audit |
 | POST | `/stores/:storeId/stock/adjustments` | owner, manager — tồn đầu kỳ / sửa sai, ghi audit |
+
+## Bán hàng (POS)
+| Method | Đường dẫn | Quyền |
+|---|---|---|
+| GET | `/stores/:storeId/pos/catalog` | mọi vai trò — toàn bộ danh mục + giá áp dụng, để POS cache offline |
+| POST | `/stores/:storeId/shifts` | owner, manager, cashier — `{ id (uuid POS sinh), deviceId, openingCash }`; idempotent; 409 `SHIFT_ALREADY_OPEN` kèm `shift` |
+| GET | `/stores/:storeId/shifts/current?deviceId=` | `{ shift: Shift \| null }` |
+| GET | `/shifts/:id/summary` | `{ shift, orders:{completed,voided}, revenue, byMethod:{cash,...}, expectedCash }` |
+| POST | `/shifts/:id/close` | `{ countedCash, note? }` → summary + `difference` |
+| POST | `/stores/:storeId/orders` | owner, manager, cashier — xem bên dưới. **201** đơn mới, **200** đơn đã có (`duplicate: true`) |
+| GET | `/stores/:storeId/orders?from=&to=&shiftId=` | ISO datetime |
+| GET | `/orders/:id` | kèm `lines[]` (có `productName`), `payments[]` |
+| POST | `/orders/:id/void` | owner, manager — `{ reason }`; hoàn kho, hủy/cảnh báo hóa đơn |
+
+### Đơn hàng
+```jsonc
+POST /stores/:storeId/orders
+{
+  "id": "uuid do POS sinh",          // khóa idempotent — gửi lại bao nhiêu lần cũng được
+  "shiftId": "uuid", "deviceId": "Q1",
+  "orderNo": "Q1-20261217-0001",     // POS tự đánh số theo quầy
+  "soldAt": "2026-12-17T09:30:00+07:00",
+  "lines": [{ "productId": "uuid", "barcodeId": "uuid|null", "unitName": "thùng 48", "unitFactor": 48,
+              "quantity": 1, "unitPrice": 360000, "discount": 0 }],
+  "discountTotal": 0,
+  "payments": [{ "method": "cash|bank_transfer|card|ewallet", "amount": 360000, "tendered": 500000, "reference": null }],
+  "buyer": null,                     // { name, taxCode, address, email, phone } nếu khách lấy hóa đơn công ty
+  "offline": false,                  // true khi đơn tạo lúc mất mạng → luôn được ghi nhận
+  "allowNegativeStock": false        // true khi thu ngân xác nhận "vẫn bán" sau lỗi INSUFFICIENT_STOCK
+}
+→ { "order": {...}, "duplicate": false, "stockWarnings": [{ "productId", "quantity": "-1.000" }] }
+```
+- Tổng tiền server tự tính: `lineTotal = round(quantity × unitPrice) − discount`; `Σ payments.amount` phải bằng tổng (lỗi 400 `PAYMENT_MISMATCH`).
+- Thiếu hàng (online, `allowNegativeStock=false`): **409** `{ code: "INSUFFICIENT_STOCK", productId, available, requested }`.
+- Lỗi 4xx khác ngoài 409 khi đồng bộ: dữ liệu sai, không retry; 5xx / mất mạng: retry.
+
+## Hóa đơn điện tử
+| Method | Đường dẫn | Quyền |
+|---|---|---|
+| GET | `/stores/:storeId/invoices?status=` | owner, manager — kèm `orderNo`, `orderStatus` |
+| GET | `/stores/:storeId/invoices/counts` | `{ pending, issuing, unknown, failed }` |
+| GET | `/invoices/:id` | owner, manager — kèm `events[]` (lịch sử trạng thái) |
+| GET | `/orders/:orderId/invoices` | POS in mã tra cứu |
+| POST | `/invoices/:id/retry` | owner, manager — chỉ `failed` / `unknown` |
+| PUT | `/invoices/:id/buyer` | bổ sung người mua khi chưa phát hành |
+
+Trạng thái: `pending` (chờ phát hành) → `issuing` → `issued` | `failed` | `unknown` (không rõ kết quả, đang đối soát); sau phát hành: `error_notified`, `replaced`, `adjusted`, `cancelled`.
+
+## Báo cáo
+| Method | Đường dẫn | Quyền |
+|---|---|---|
+| GET | `/stores/:storeId/reports/dashboard` | owner, manager — `today{revenue,orders,voided,avgBasket,cost,grossProfit}`, `alerts{lowStock,negativeStock,nearExpiry,invoicesPending,invoicesProblem}` |
+| GET | `/stores/:storeId/reports/sales?from=YYYY-MM-DD&to=YYYY-MM-DD` | owner, manager — `days[]`, `total`, `byPaymentMethod` (to không tính) |
+| GET | `/stores/:storeId/reports/top-products?from=&to=` | owner, manager |
+| GET | `/stores/:storeId/reports/reorder?coverDays=7` | owner, manager, stock_keeper — `[{ name, avgDaily, stock, expiringBeforeArrival, suggestQty, reasons[] }]` |
+| GET | `/stores/:storeId/reports/clearance` | owner, manager, stock_keeper — `[{ name, lotCode, expiryDate, daysLeft, quantity, atRiskQty, discountPercent, suggestedPrice, valueAtRisk, reason }]` |
+| POST | `/stores/:storeId/reports/refresh` | làm mới số liệu tổng hợp (tự chạy mỗi 5 phút) |
+
+## Lỗi
+Mọi lỗi dạng `{ statusCode, message, ...}`; lỗi kiểm tra dữ liệu: `{ message: "Dữ liệu không hợp lệ", errors: [{ path, message }] }`.
 
 ## Thử nhanh
 ```bash

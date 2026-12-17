@@ -207,6 +207,37 @@ export class CatalogService {
     throw new NotFoundException(`Không tìm thấy mã ${code}`);
   }
 
+  /**
+   * Toàn bộ danh mục đang bán của cửa hàng, giá đã áp dụng — POS lưu vào IndexedDB để quét mã khi mất mạng.
+   * `version` = thời điểm sửa gần nhất → POS biết khi nào cần tải lại.
+   */
+  async posCatalog(tenantId: string, storeId: string) {
+    const rows = await this.db
+      .select({ product: products, storePrice: storeProductPrices.salePrice })
+      .from(products)
+      .leftJoin(storeProductPrices, and(eq(storeProductPrices.productId, products.id), eq(storeProductPrices.storeId, storeId)))
+      .where(and(eq(products.tenantId, tenantId), eq(products.isActive, true)))
+      .orderBy(asc(products.name));
+    const codes = await this.db.select().from(productBarcodes).where(eq(productBarcodes.tenantId, tenantId));
+    const byProduct = new Map<string, (typeof codes)[number][]>();
+    for (const c of codes) byProduct.set(c.productId, [...(byProduct.get(c.productId) ?? []), c]);
+
+    let version = 0;
+    const items = rows.map(({ product: p, storePrice }) => {
+      version = Math.max(version, p.updatedAt.getTime());
+      const price = storePrice ?? p.salePrice;
+      return {
+        id: p.id, sku: p.sku, name: p.name, baseUnit: p.baseUnit, price, vatRate: p.vatRate,
+        soldByWeight: p.soldByWeight, tracksExpiry: p.tracksExpiry, pluCode: p.pluCode,
+        barcodes: (byProduct.get(p.id) ?? []).map((b) => ({
+          id: b.id, barcode: b.barcode, unitName: b.unitName, unitFactor: b.unitFactor,
+          price: b.salePrice ?? Math.round((toMilli(b.unitFactor) * price) / 1000),
+        })),
+      };
+    });
+    return { version: `${items.length}-${version}`, generatedAt: new Date().toISOString(), items };
+  }
+
   private barcodeRow(tenantId: string, productId: string, b: BarcodeInput) {
     return {
       tenantId,

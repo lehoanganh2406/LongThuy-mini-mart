@@ -8,15 +8,17 @@ import type { Database } from '../src/infra/database/database.module';
 import { CatalogService } from '../src/modules/catalog/catalog.service';
 import { InventoryService } from '../src/modules/inventory/inventory.service';
 import { PurchasingService } from '../src/modules/purchasing/purchasing.service';
+import { SalesService, type OrderInput } from '../src/modules/sales/sales.service';
+import { OutboxService } from '../src/infra/outbox/outbox.service';
 
-process.loadEnvFile(new URL('../../../.env', import.meta.url).pathname);
+import { testDatabaseUrl } from './setup-db';
 
 /**
  * Test tích hợp chạy trên PostgreSQL thật (docker compose). Mỗi test tạo tenant riêng
  * với mã ngẫu nhiên → các test cô lập nhau, không cần dọn dữ liệu.
  */
 export function connect() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 20 });
+  const pool = new Pool({ connectionString: testDatabaseUrl(), max: 20 });
   const db: Database = drizzle(pool, { schema, casing: 'snake_case' });
   return { pool, db };
 }
@@ -36,7 +38,31 @@ export async function setup(db: Database) {
   const catalog = new CatalogService(db);
   const inventory = new InventoryService(db);
   const purchasing = new PurchasingService(db, inventory);
+  const sales = new SalesService(db, inventory, new OutboxService());
   const user = { userId: owner.id, tenantId: tenant.id };
+
+  /** Mở một ca mới trên quầy ngẫu nhiên. */
+  const openShift = (openingCash = 0) =>
+    sales.openShift(user, store.id, { id: randomUUID(), deviceId: `Q-${randomUUID().slice(0, 4)}`, openingCash });
+
+  /** Dựng đơn hợp lệ: lines [{productId, quantity, unitPrice}], trả tiền mặt đủ. */
+  const orderInput = (
+    shift: { id: string; deviceId: string },
+    lines: { productId: string; quantity: number; unitPrice: number }[],
+    over: Partial<OrderInput> = {},
+  ): OrderInput => {
+    const total = lines.reduce((s, l) => s + Math.round(l.quantity * l.unitPrice), 0);
+    return {
+      id: randomUUID(),
+      shiftId: shift.id,
+      deviceId: shift.deviceId,
+      orderNo: `${shift.deviceId}-${randomUUID().slice(0, 6)}`,
+      soldAt: new Date().toISOString(),
+      lines: lines.map((l) => ({ ...l, unitName: 'cái', unitFactor: 1 })),
+      payments: [{ method: 'cash', amount: total, tendered: total }],
+      ...over,
+    };
+  };
 
   const product = (over: Partial<Parameters<CatalogService['create']>[1]> = {}) =>
     catalog.create(tenant.id, {
@@ -76,7 +102,7 @@ export async function setup(db: Database) {
     return Number(row?.q ?? 0);
   };
 
-  return { tenant, store, user, catalog, inventory, purchasing, product, stockIn, balance, lotBalance };
+  return { tenant, store, user, catalog, inventory, purchasing, sales, openShift, orderInput, product, stockIn, balance, lotBalance };
 }
 
 export const daysFromNow = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
