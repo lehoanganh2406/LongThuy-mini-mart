@@ -1,4 +1,5 @@
 import { categoryStyle } from '@/lib/categories';
+import { isIllustration, mediaUrl } from '@/lib/config';
 import type { Product } from '@/lib/types';
 
 /** Tách tên thành nhãn ngắn + quy cách (vd. "Bia Heineken lon 330ml" → "Bia Heineken lon", "330ml"). */
@@ -16,7 +17,8 @@ export function ProductTile({ product, size = 'md' }: { product: Product; size?:
     return (
       <div className={`tile tile-${size} tile-img`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={product.imageUrl} alt={product.name} loading="lazy" />
+        <img src={mediaUrl(product.imageUrl)} alt={product.name} loading="lazy" />
+        {size !== 'sm' && isIllustration(product.imageUrl) && <span className="tile-note">Ảnh minh họa</span>}
       </div>
     );
   }

@@ -7,6 +7,7 @@ import { Badge, Empty, ErrorState, Loading, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatMoney, formatQty } from '@/lib/format';
 import { useApi, useDebounced } from '@/lib/useApi';
+import { mediaUrl } from '@/lib/image';
 import type { Category, PosCatalog, Product } from '@/lib/types';
 
 const PAGE = 50;
@@ -15,6 +16,7 @@ export default function ProductsPage() {
   const { storeId, canManage } = useSession();
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [needsPhoto, setNeedsPhoto] = useState(false);
   const categories = useApi(() => api<Category[]>('/categories'), []);
   const categoryName = useMemo(() => new Map(categories.data?.map((c) => [c.id, c.name]) ?? []), [categories.data]);
   const dq = useDebounced(q);
@@ -33,7 +35,7 @@ export default function ProductsPage() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await api<Product[]>('/products', { query: { q: dq, categoryId, limit: PAGE, offset } });
+      const rows = await api<Product[]>('/products', { query: { q: dq, categoryId, needsPhoto: needsPhoto || undefined, limit: PAGE, offset } });
       setItems((xs) => (offset === 0 ? rows : [...xs, ...rows]));
       setHasMore(rows.length === PAGE);
     } catch (e) {
@@ -46,7 +48,7 @@ export default function ProductsPage() {
   useEffect(() => {
     load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dq, categoryId, tick]);
+  }, [dq, categoryId, needsPhoto, tick]);
 
   return (
     <>
@@ -71,6 +73,9 @@ export default function ProductsPage() {
             </option>
           ))}
         </select>
+        <label className="check">
+          <input type="checkbox" checked={needsPhoto} onChange={(e) => setNeedsPhoto(e.target.checked)} /> Chưa có ảnh thật
+        </label>
       </div>
 
       <div className="card no-pad">
@@ -85,6 +90,7 @@ export default function ProductsPage() {
             <table className="table hover">
               <thead>
                 <tr>
+                  <th aria-label="Ảnh" />
                   <th>SKU</th>
                   <th>Tên sản phẩm</th>
                   <th>Nhóm</th>
@@ -102,6 +108,14 @@ export default function ProductsPage() {
                   const sp = storePrices.get(p.id);
                   return (
                     <tr key={p.id} onClick={() => setEditing(p.id)} className="clickable">
+                      <td>
+                        {p.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img className="thumb" src={mediaUrl(p.imageUrl)} alt="" loading="lazy" />
+                        ) : (
+                          <span className="thumb thumb-empty" />
+                        )}
+                      </td>
                       <td className="mono">{p.sku}</td>
                       <td>
                         <strong>{p.name}</strong>

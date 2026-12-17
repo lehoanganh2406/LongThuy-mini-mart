@@ -2163,3 +2163,12 @@ input, textarea, select {
     scroll-behavior: auto !important;
   }
 }
+
+/* Ảnh minh họa (AI) — ghi chú nhỏ để khách biết không phải ảnh chụp thật */
+.tile-img { position: relative; background: #fff; }
+.tile-note {
+  position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85); color: #64748b; font-size: 10px; line-height: 16px;
+}
+/* Ảnh minh họa chỉ 200px: không phóng to quá cỡ gốc ở trang chi tiết để khỏi vỡ */
+.tile-lg.tile-img img { max-width: 320px; margin: 0 auto; }

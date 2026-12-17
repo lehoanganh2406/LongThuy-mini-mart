@@ -39,7 +39,8 @@ Migration chạy tự động. Nên cập nhật ngoài giờ bán hàng; POS v�
 
 ## Sao lưu & khôi phục
 
-- Tự động: `backup` chạy `pg_dump` 2h sáng mỗi ngày → `./backups/minimart-YYYYMMDD-HHMMSS.dump`, giữ 14 ngày.
+- Tự động: `backup` chạy 2h sáng mỗi ngày → `./backups/minimart-YYYYMMDD-HHMMSS.dump` (database) và `media-YYYYMMDD-HHMMSS.tar.gz` (ảnh sản phẩm), giữ 14 ngày.
+- Khôi phục ảnh: `docker run --rm -v minimart_media:/media -v $PWD/backups:/b alpine tar -xzf /b/media-XXXX.tar.gz -C /media` (tên volume: `docker volume ls`).
 - Sao lưu tay: `docker compose -f docker-compose.prod.yml --env-file .env.prod exec backup backup.sh`
 - **Đưa bản sao lưu ra ngoài VPS** (VPS hỏng là mất cả bản sao lưu): rclone lên Google Drive / S3 bằng cron trên VPS, ví dụ `rclone copy ./backups remote:minimart-backups --max-age 48h`.
 - Khôi phục:

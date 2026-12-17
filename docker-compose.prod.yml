@@ -46,6 +46,8 @@ services:
       CORS_ORIGINS: https://${DOMAIN},https://${POS_DOMAIN},https://${SHOP_DOMAIN}
       INVOICE_PROVIDER: ${INVOICE_PROVIDER:-fake}
       TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - media:/app/apps/api/uploads   # ảnh sản phẩm tải lên
     logging: *logging
 
   admin:
@@ -107,11 +109,13 @@ services:
     volumes:
       - ./deploy/backup.sh:/usr/local/bin/backup.sh:ro
       - ${BACKUP_DIR:-./backups}:/backups
+      - media:/media:ro
     entrypoint: ["sh", "-c", "echo '0 2 * * * /usr/local/bin/backup.sh' | crontab - && crond -f -l 8"]
     depends_on: [postgres]
     logging: *logging
 
 volumes:
+  media:
   pgdata:
   redisdata:
   caddy_data:

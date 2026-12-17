@@ -34,3 +34,17 @@ describe('Mật khẩu', () => {
     assert.notEqual(h, await hashPassword('admin123')); // salt ngẫu nhiên
   });
 });
+
+describe('Nhận diện ảnh tải lên (magic bytes)', async () => {
+  const { detectImageType } = await import('../src/modules/media/media.service');
+  it('nhận JPEG / PNG / WebP theo nội dung', () => {
+    assert.equal(detectImageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0])), 'jpg');
+    assert.equal(detectImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), 'png');
+    assert.equal(detectImageType(Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')])), 'webp');
+  });
+  it('từ chối file giả mạo đuôi ảnh (HTML, SVG, văn bản)', () => {
+    assert.equal(detectImageType(Buffer.from('<html><script>alert(1)</script>')), null);
+    assert.equal(detectImageType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')), null);
+    assert.equal(detectImageType(Buffer.alloc(0)), null);
+  });
+});

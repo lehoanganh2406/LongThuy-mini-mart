@@ -27,7 +27,7 @@ const ProductFields = {
   nearExpiryDays: z.number().int().min(0).max(365).nullish(),
   leadTimeDays: z.number().int().min(0).max(365).nullish(),
   categoryId: z.uuid().nullish(),
-  imageUrl: z.url().max(1000).nullish(),
+  imageUrl: z.union([z.url(), z.string().regex(/^\/api\/media\/[\w./-]+$/)]).pipe(z.string().max(1000)).nullish(),
 };
 
 const CreateProductBody = z.object({ ...ProductFields, barcodes: z.array(BarcodeBody).default([]) });
@@ -60,11 +60,12 @@ export class CatalogController {
     @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
     @Query('categoryId') categoryId?: string,
+    @Query('needsPhoto') needsPhoto?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
     const cat = categoryId ? z.uuid().parse(categoryId) : undefined;
-    return this.catalog.list(user.tenantId, { q, categoryId: cat, limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
+    return this.catalog.list(user.tenantId, { q, categoryId: cat, needsPhoto: needsPhoto === 'true', limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
   }
 
   @Get('products/:id')

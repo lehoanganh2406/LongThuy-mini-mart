@@ -12,7 +12,8 @@
     "db:seed": "tsx src/scripts/seed.ts",
     "test": "tsx test/setup-db.ts && tsx --test 'test/**/*.test.ts'",
     "tenant:create": "tsx src/scripts/create-tenant.ts",
-    "db:reset": "tsx src/scripts/reset-db.ts && tsx src/scripts/seed.ts"
+    "db:reset": "tsx src/scripts/reset-db.ts && tsx src/scripts/seed.ts",
+    "images:apply": "tsx src/scripts/catalog-images.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

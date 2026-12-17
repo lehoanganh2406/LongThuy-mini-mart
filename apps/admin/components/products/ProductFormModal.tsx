@@ -9,6 +9,7 @@ import { api, errorMessage } from '@/lib/api';
 import { formatMoney, formatQty, parseNum } from '@/lib/format';
 import type { Barcode, Category, ProductDetail } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
+import { isIllustration, mediaUrl, uploadImage } from '@/lib/image';
 
 interface BarcodeDraft {
   barcode: string;
@@ -88,6 +89,7 @@ export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Pr
   const [newCodes, setNewCodes] = useState<BarcodeDraft[]>(productId ? [] : [emptyBarcode()]);
   const [loading, setLoading] = useState(!!productId);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storePriceInput, setStorePriceInput] = useState('');
   const [savingPrice, setSavingPrice] = useState(false);
@@ -224,8 +226,59 @@ export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Pr
               <Field label="Tên sản phẩm" required className="span-2">
                 <input value={form.name} onChange={(e) => set('name', e.target.value)} />
               </Field>
-              <Field label="Link ảnh sản phẩm" className="span-2" hint="Hiển thị trên website bán hàng; để trống sẽ dùng ảnh minh họa theo nhóm">
-                <input type="url" placeholder="https://…" value={form.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} />
+              <Field
+                label="Ảnh sản phẩm"
+                className="span-2"
+                hint="Hiển thị trên website. Trên điện thoại, bấm “Chụp / chọn ảnh” để mở camera. Ảnh tự thu nhỏ trước khi tải lên."
+              >
+                <div className="image-field">
+                  <div className="image-preview">
+                    {form.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={mediaUrl(form.imageUrl)} alt="" />
+                    ) : (
+                      <span className="muted">Chưa có ảnh</span>
+                    )}
+                    {isIllustration(form.imageUrl) && <span className="image-note">Ảnh minh họa</span>}
+                  </div>
+                  <div className="image-actions">
+                    <label className={`btn${uploading ? ' disabled' : ''}`}>
+                      {uploading ? 'Đang tải ảnh…' : '📷 Chụp / chọn ảnh'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        hidden
+                        disabled={uploading}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setUploading(true);
+                          try {
+                            set('imageUrl', await uploadImage(file));
+                            toast.success('Đã tải ảnh — bấm Lưu để áp dụng');
+                          } catch (err) {
+                            toast.error(errorMessage(err));
+                          } finally {
+                            setUploading(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    {form.imageUrl && (
+                      <button type="button" className="btn btn-ghost" onClick={() => set('imageUrl', '')}>
+                        Bỏ ảnh
+                      </button>
+                    )}
+                    <input
+                      className="image-url"
+                      placeholder="…hoặc dán link ảnh https://"
+                      value={form.imageUrl.startsWith('/') ? '' : form.imageUrl}
+                      onChange={(e) => set('imageUrl', e.target.value)}
+                    />
+                  </div>
+                </div>
               </Field>
               <Field label="Nhóm hàng">
                 <select value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)}>

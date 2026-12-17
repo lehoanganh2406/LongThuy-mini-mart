@@ -31,6 +31,7 @@ import { FakeInvoiceProvider } from '../modules/invoicing/providers/fake.provide
 import { ReportingService } from '../modules/reporting/reporting.service';
 import { lineAmount } from '../common/quantity';
 import { CATALOG, type CategoryData, type ProductRow } from './data/catalog-vn';
+import { attachCatalogImages } from './catalog-images';
 
 try {
   process.loadEnvFile('../../.env');
@@ -237,7 +238,8 @@ async function main() {
       });
     }
   }
-  console.log(`Danh mục: ${products.length} sản phẩm, ${CATALOG.length} nhóm, ${supplierIds.size} nhà cung cấp`);
+  const img = await attachCatalogImages(db, tenant.id);
+  console.log(`Danh mục: ${products.length} sản phẩm, ${CATALOG.length} nhóm, ${supplierIds.size} nhà cung cấp, ${img.updated} sản phẩm có ảnh minh họa`);
 
   // ---------------------------------------------------------------- nhập hàng
   const stockKeeper = users.thukho;

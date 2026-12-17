@@ -137,7 +137,8 @@ export class CatalogService {
     return row;
   }
 
-  list(tenantId: string, opts: { q?: string; categoryId?: string; limit?: number; offset?: number }) {
+  /** needsPhoto: chưa có ảnh hoặc mới có ảnh minh họa (thư mục catalog/) — danh sách cần đi chụp. */
+  list(tenantId: string, opts: { q?: string; categoryId?: string; needsPhoto?: boolean; limit?: number; offset?: number }) {
     const q = opts.q?.trim();
     return this.db
       .select()
@@ -147,6 +148,7 @@ export class CatalogService {
           eq(products.tenantId, tenantId),
           q ? or(ilike(products.name, `%${q}%`), ilike(products.sku, `%${q}%`)) : undefined,
           opts.categoryId ? eq(products.categoryId, opts.categoryId) : undefined,
+          opts.needsPhoto ? sql`(${products.imageUrl} IS NULL OR ${products.imageUrl} LIKE '%/catalog/%')` : undefined,
         ),
       )
       .orderBy(asc(products.name))
