@@ -8,7 +8,7 @@ DECLARE
   t uuid; s uuid; p uuid; p2 uuid; lot_old uuid; lot_new uuid; lot_p2 uuid;
   q numeric; first_lot uuid; ok boolean;
 BEGIN
-  INSERT INTO tenants(name) VALUES ('Test') RETURNING id INTO t;
+  INSERT INTO tenants(code, name) VALUES ('sqltest-' || gen_random_uuid(), 'Test') RETURNING id INTO t;
   INSERT INTO stores(tenant_id, name) VALUES (t, 'CH1') RETURNING id INTO s;
   INSERT INTO products(tenant_id, sku, name, base_unit, sale_price, tracks_expiry)
     VALUES (t, 'SUA01', 'Sữa tươi 180ml', 'hộp', 8000, true) RETURNING id INTO p;

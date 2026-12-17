@@ -13,6 +13,8 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter api db:migrate",
-    "test:db": "pnpm --filter api test:db"
+    "test:db": "pnpm --filter api test:db",
+    "db:seed": "pnpm --filter api db:seed",
+    "test": "pnpm --filter api test"
   }
 }

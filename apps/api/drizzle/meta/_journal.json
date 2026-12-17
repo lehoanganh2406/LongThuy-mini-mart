@@ -15,6 +15,13 @@
       "when": 1797480439308,
       "tag": "0001_stock_ledger_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797481498838,
+      "tag": "0002_tenant_code",
+      "breakpoints": true
     }
   ]
 }

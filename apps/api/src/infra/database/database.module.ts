@@ -8,6 +8,8 @@ export const PG_POOL = Symbol('PG_POOL');
 export const DB = Symbol('DB');
 
 export type Database = NodePgDatabase<typeof schema>;
+/** Transaction Drizzle — truyền vào các hàm phải chạy chung transaction với nghiệp vụ. */
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
  * PostgreSQL dùng chung: PG_POOL (SQL thuần khi cần) và DB (Drizzle, có type).

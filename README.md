@@ -14,6 +14,7 @@ apps/
 docs/
   decisions.md       nhật ký quyết định kỹ thuật
   schema.md          thiết kế CSDL + lý do
+  api.md             danh sách API
   khao-sat-pilot.md  bảng câu hỏi khảo sát cửa hàng
   research/          nghiên cứu HĐĐT, thị trường, đối thủ
 ```
@@ -27,7 +28,9 @@ cp .env.example .env
 pnpm install
 pnpm db:up          # Postgres + Redis
 pnpm db:migrate     # tạo bảng
-pnpm test:db        # test ràng buộc sổ kho
+pnpm db:seed        # dữ liệu demo (tenant: demo, admin / admin123)
+pnpm test           # test tích hợp (cần Postgres đang chạy)
+pnpm test:db        # test ràng buộc sổ kho bằng SQL
 pnpm dev            # api :3001, admin :3000, pos :5173
 ```
 

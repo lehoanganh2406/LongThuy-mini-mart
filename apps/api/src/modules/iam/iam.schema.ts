@@ -3,6 +3,7 @@ import { bigint, index, jsonb, boolean, pgEnum, pgTable, primaryKey, text, times
 /** Một khách hàng của phần mềm (chủ cửa hàng / chuỗi). Mọi dữ liệu nghiệp vụ đều gắn tenant_id. */
 export const tenants = pgTable('tenants', {
   id: uuid().primaryKey().defaultRandom(),
+  code: text().notNull().unique(), // mã đăng nhập, vd. 'longthuy'
   name: text().notNull(),
   taxCode: text(), // MST — dùng khi phát hành hóa đơn
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

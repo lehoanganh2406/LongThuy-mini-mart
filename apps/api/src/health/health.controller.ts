@@ -1,9 +1,11 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { Pool } from 'pg';
 import Redis from 'ioredis';
+import { Public } from '../common/auth';
 import { PG_POOL } from '../infra/database/database.module';
 import { REDIS } from '../infra/redis/redis.module';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(
