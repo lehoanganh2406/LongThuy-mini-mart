@@ -1,0 +1,6 @@
+packages:
+  - "apps/*"
+
+# Gói phụ thuộc được phép chạy script cài đặt (pnpm chặn mặc định)
+allowBuilds:
+  esbuild: true
