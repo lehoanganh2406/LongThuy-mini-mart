@@ -43,7 +43,7 @@ services:
       API_PORT: 3001
       JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
-      CORS_ORIGINS: https://${DOMAIN},https://${POS_DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN},https://${POS_DOMAIN},https://${SHOP_DOMAIN}
       INVOICE_PROVIDER: ${INVOICE_PROVIDER:-fake}
       TZ: Asia/Ho_Chi_Minh
     logging: *logging
@@ -65,6 +65,19 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # Website bán hàng cho khách
+  shop:
+    build:
+      context: .
+      dockerfile: apps/shop/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: "https://${DOMAIN}/api"
+        NEXT_PUBLIC_SHOP_TENANT: ${SHOP_TENANT:-demo}
+        NEXT_PUBLIC_SHOP_BANK: ${SHOP_BANK:-}
+    restart: unless-stopped
+    depends_on: [api]
+    logging: *logging
+
   # HTTPS tự động (Let's Encrypt)
   caddy:
     image: caddy:2-alpine
@@ -73,10 +86,11 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       POS_DOMAIN: ${POS_DOMAIN}
+      SHOP_DOMAIN: ${SHOP_DOMAIN}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
-    depends_on: [api, admin, pos]
+    depends_on: [api, admin, pos, shop]
     logging: *logging
 
   # Sao lưu DB hằng ngày lúc 2h sáng, giữ 14 bản

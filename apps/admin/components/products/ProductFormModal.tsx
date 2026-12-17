@@ -19,6 +19,7 @@ interface BarcodeDraft {
 
 interface FormState {
   categoryId: string;
+  imageUrl: string;
   sku: string;
   name: string;
   baseUnit: string;
@@ -35,6 +36,7 @@ interface FormState {
 
 const EMPTY: FormState = {
   categoryId: '',
+  imageUrl: '',
   sku: '',
   name: '',
   baseUnit: '',
@@ -54,6 +56,7 @@ const emptyBarcode = (): BarcodeDraft => ({ barcode: '', unitName: '', unitFacto
 function fromProduct(p: ProductDetail): FormState {
   return {
     categoryId: p.categoryId ?? '',
+    imageUrl: p.imageUrl ?? '',
     sku: p.sku,
     name: p.name,
     baseUnit: p.baseUnit,
@@ -141,6 +144,7 @@ export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Pr
     setSaving(true);
     const body = {
       categoryId: form.categoryId || null,
+      imageUrl: form.imageUrl.trim() || null,
       sku: form.sku.trim(),
       name: form.name.trim(),
       baseUnit: form.baseUnit.trim(),
@@ -219,6 +223,9 @@ export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Pr
               </Field>
               <Field label="Tên sản phẩm" required className="span-2">
                 <input value={form.name} onChange={(e) => set('name', e.target.value)} />
+              </Field>
+              <Field label="Link ảnh sản phẩm" className="span-2" hint="Hiển thị trên website bán hàng; để trống sẽ dùng ảnh minh họa theo nhóm">
+                <input type="url" placeholder="https://…" value={form.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} />
               </Field>
               <Field label="Nhóm hàng">
                 <select value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)}>

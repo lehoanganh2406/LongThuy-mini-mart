@@ -1379,3 +1379,10 @@ fieldset.plain {
 .store-option.last {
   border-color: var(--primary);
 }
+
+/* Số đơn online mới trên menu */
+.nav-badge {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: #ef4444; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center;
+}
+.spacer { flex: 1; }

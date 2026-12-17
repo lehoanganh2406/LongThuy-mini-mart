@@ -13,3 +13,9 @@
 	encode zstd gzip
 	reverse_proxy pos:80
 }
+
+# Website bán hàng cho khách
+{$SHOP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy shop:3000
+}

@@ -28,6 +28,7 @@ export interface Product {
   sku: string;
   name: string;
   categoryId: string | null;
+  imageUrl?: string | null;
   baseUnit: string;
   salePrice: number;
   vatRate: string | null;
@@ -331,3 +332,31 @@ export interface ClearanceItem {
   valueAtRisk: number;
   reason: string;
 }
+
+export type OnlineOrderStatus = 'new' | 'confirmed' | 'delivering' | 'completed' | 'cancelled';
+
+export interface OnlineOrder {
+  id: string;
+  storeId: string;
+  code: string;
+  status: OnlineOrderStatus;
+  fulfillment: 'delivery' | 'pickup';
+  paymentMethod: 'cod' | 'bank_transfer';
+  customerName: string;
+  phone: string;
+  address: string | null;
+  note: string | null;
+  total: number;
+  salesOrderId: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  confirmedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface OnlineOrderDetail extends OnlineOrder {
+  lines: { id: string; lineNo: number; name: string; unitName: string; quantity: string; unitPrice: number; lineTotal: number }[];
+}
+
+export type OnlineOrderCounts = Partial<Record<OnlineOrderStatus, number>>;

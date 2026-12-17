@@ -11,6 +11,7 @@ import { SalesModule } from './modules/sales/sales.module';
 import { PurchasingModule } from './modules/purchasing/purchasing.module';
 import { InvoicingModule } from './modules/invoicing/invoicing.module';
 import { ReportingModule } from './modules/reporting/reporting.module';
+import { OnlineModule } from './modules/online/online.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { ReportingModule } from './modules/reporting/reporting.module';
     PurchasingModule,
     InvoicingModule,
     ReportingModule,
+    OnlineModule,
   ],
   controllers: [HealthController],
 })

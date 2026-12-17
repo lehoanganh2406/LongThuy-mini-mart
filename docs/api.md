@@ -100,6 +100,25 @@ Trạng thái: `pending` (chờ phát hành) → `issuing` → `issued` | `faile
 | GET | `/stores/:storeId/reports/clearance` | owner, manager, stock_keeper — `[{ name, lotCode, expiryDate, daysLeft, quantity, atRiskQty, discountPercent, suggestedPrice, valueAtRisk, reason }]` |
 | POST | `/stores/:storeId/reports/refresh` | làm mới số liệu tổng hợp (tự chạy mỗi 5 phút) |
 
+## Website bán hàng (công khai, không cần đăng nhập)
+| Method | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/shop/:tenant` | tên cửa hàng, danh sách cửa hàng, `minDeliveryTotal` |
+| GET | `/shop/:tenant/stores/:storeId/catalog` | sản phẩm + giá tại cửa hàng + `inStock`/`lowStock` + `popularity` (bán 14 ngày) + quy cách; **không** lộ giá vốn / số tồn chính xác |
+| POST | `/shop/:tenant/stores/:storeId/orders` | `{ customer:{name,phone,address?}, fulfillment:'delivery'\|'pickup', paymentMethod:'cod'\|'bank_transfer', note?, items:[{productId, barcodeId?, quantity}] }` → `{ code, total }`. Giá **server tính**; 409 `OUT_OF_STOCK`; 429 quá 5 đơn/SĐT/giờ |
+| GET | `/shop/:tenant/orders/:code?phone=` | tra cứu đơn — phải đúng số điện thoại |
+
+## Đơn online (cửa hàng xử lý)
+| Method | Đường dẫn | Quyền |
+|---|---|---|
+| GET | `/stores/:storeId/online-orders?status=` | owner, manager, cashier |
+| GET | `/stores/:storeId/online-orders/counts` | `{ new, confirmed, delivering, ... }` (30 ngày) |
+| GET | `/online-orders/:id` | kèm `lines[]` |
+| POST | `/online-orders/:id/confirm` | `{ allowNegativeStock? }` — tạo đơn bán thật (cùng id, số đơn `WEB-<mã>`, quầy ảo `WEB`) → trừ kho FEFO, hóa đơn điện tử. Idempotent. 409 `INSUFFICIENT_STOCK` nếu hàng vừa bán ở quầy |
+| POST | `/online-orders/:id/deliver` | chỉ đơn giao hàng |
+| POST | `/online-orders/:id/complete` | |
+| POST | `/online-orders/:id/cancel` | `{ reason }` — đơn đã xác nhận: cần owner/manager, hủy đơn bán (hoàn kho) |
+
 ## Lỗi
 Mọi lỗi dạng `{ statusCode, message, ...}`; lỗi kiểm tra dữ liệu: `{ message: "Dữ liệu không hợp lệ", errors: [{ path, message }] }`.
 

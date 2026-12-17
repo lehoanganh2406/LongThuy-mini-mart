@@ -36,6 +36,7 @@ export const products = pgTable(
     pluCode: text(),
     nearExpiryDays: smallint(), // cảnh báo cận date trước N ngày; null = theo mặc định cửa hàng
     leadTimeDays: smallint(), // số ngày NCC giao hàng — dùng cho gợi ý nhập
+    imageUrl: text(), // ảnh hiển thị trên website bán hàng (tùy chọn)
     minStock: qty().notNull().default('0'), // tồn tối thiểu — dùng cho gợi ý nhập hàng
     isActive: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

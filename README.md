@@ -10,17 +10,19 @@ Dành cho chủ siêu thị mini 1–5 cửa hàng, nhiều hàng có hạn dùn
 | **Kho theo lô, FEFO** | Sổ kho chỉ ghi thêm, khóa dòng chống bán quá tồn, cận date theo từng sản phẩm |
 | **Hóa đơn điện tử** | Tách module qua outbox; trạng thái `unknown` + đối soát chống phát hành trùng |
 | **Gợi ý nhập & xả** | Rule có tính hạn dùng: không tính hàng sắp hết hạn vào tồn, dự báo lô không bán kịp |
+| **Website bán hàng** | Khách đặt online (giao tận nơi / đến lấy); cửa hàng xác nhận → thành đơn bán thật: trừ kho, hóa đơn, báo cáo |
 
 ## Kiến trúc
 
 Modular monolith (NestJS + PostgreSQL). Module giao tiếp qua sự kiện: transactional outbox → BullMQ. Đủ đơn giản cho 1 VPS, ranh giới đủ rõ để tách service sau này.
 
 ```
- POS (PWA, IndexedDB)  ──┐                     ┌── PostgreSQL  (dữ liệu, outbox, sổ kho append-only)
+ Website khách (Next) ──┐ 
+ POS (PWA, IndexedDB)  ──┤                     ┌── PostgreSQL  (dữ liệu, outbox, sổ kho append-only)
  Trang quản lý (Next) ───┼─► NestJS monolith ──┼── Redis + BullMQ (job nền)
                          │   iam · catalog     └── Nhà cung cấp HĐĐT (adapter)
                          │   inventory · sales
-                         │   purchasing · invoicing · reporting
+                         │   purchasing · invoicing · reporting · online
                          │   outbox relay
 ```
 
@@ -29,6 +31,7 @@ apps/
   api/     NestJS — 7 module nghiệp vụ, outbox, worker; test tích hợp trên Postgres thật
   admin/   Next.js — trang quản lý
   pos/     Vite + React PWA — bán hàng offline
+  shop/    Next.js — website bán hàng cho khách
 docs/
   ba-bai-toan-kho.md   bài viết kỹ thuật: kho, offline, hóa đơn điện tử
   schema.md            thiết kế CSDL + lý do
@@ -48,7 +51,7 @@ cp .env.example .env
 pnpm install
 pnpm db:up          # Postgres + Redis
 pnpm db:reset       # tạo bảng + dữ liệu mẫu (~25 giây)
-pnpm dev            # api :3001 · admin :3000 · pos :5173
+pnpm dev            # api :3001 · admin :3000 · pos :5173 · website :3002
 ```
 
 **Dữ liệu mẫu** như một siêu thị mini đang chạy thật: 220 mặt hàng / 16 nhóm (sữa, nước ngọt, bia, mì gói, gia vị, bánh kẹo, rau thịt tươi bán theo cân, hóa phẩm…), quy cách lốc/thùng, và **30 ngày hoạt động mô phỏng**: nhập hàng theo mức tồn mục tiêu, ~100 đơn/ngày trên 2 quầy, chốt ca, hủy hàng hết hạn mỗi sáng (hao hụt ~2% doanh thu), hóa đơn điện tử đã phát hành. Giá là giá tham khảo, mã vạch là mã giả (đầu 893, số kiểm tra hợp lệ). Tùy chọn: `pnpm db:reset -- --days 60 --orders 150`.

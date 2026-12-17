@@ -26,6 +26,7 @@ export interface ProductInput {
   nearExpiryDays?: number | null;
   leadTimeDays?: number | null;
   categoryId?: string | null;
+  imageUrl?: string | null;
   barcodes?: BarcodeInput[];
 }
 

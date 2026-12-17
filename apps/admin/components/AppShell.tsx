@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ROLE_LABELS } from '@/lib/format';
+import { api } from '@/lib/api';
 import { clearSession, loadSession, resolveStore, saveStoreId, type Session } from '@/lib/session';
 import { SessionContext, type SessionCtx } from './SessionContext';
 import { Loading } from './ui';
@@ -15,6 +16,7 @@ const NAV = [
   { href: '/stock', label: 'Tồn kho', icon: '▦' },
   { href: '/suggestions', label: 'Gợi ý nhập / xả', icon: '✦' },
   { href: '/orders', label: 'Đơn hàng', icon: '≡' },
+  { href: '/online-orders', label: 'Đơn online', icon: '🛒' },
   { href: '/invoices', label: 'Hóa đơn điện tử', icon: '⎙' },
   { href: '/reports', label: 'Báo cáo', icon: '▥' },
 ];
@@ -42,6 +44,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [router]);
 
   useEffect(() => setNavOpen(false), [pathname]);
+
+  // Số đơn online mới — hiện trên menu, làm mới mỗi 30 giây
+  const [newOnline, setNewOnline] = useState(0);
+  useEffect(() => {
+    if (!storeId) return;
+    const load = () =>
+      api<{ new?: number }>(`/stores/${storeId}/online-orders/counts`)
+        .then((c) => setNewOnline(c.new ?? 0))
+        .catch(() => undefined);
+    load();
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
+  }, [storeId, pathname]);
 
   const logout = useCallback(() => {
     clearSession();
@@ -90,6 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {n.icon}
                 </span>
                 {n.label}
+                {n.href === '/online-orders' && newOnline > 0 && <span className="nav-badge">{newOnline}</span>}
               </Link>
             ))}
           </nav>

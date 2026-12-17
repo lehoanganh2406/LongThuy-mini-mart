@@ -27,6 +27,7 @@ const ProductFields = {
   nearExpiryDays: z.number().int().min(0).max(365).nullish(),
   leadTimeDays: z.number().int().min(0).max(365).nullish(),
   categoryId: z.uuid().nullish(),
+  imageUrl: z.url().max(1000).nullish(),
 };
 
 const CreateProductBody = z.object({ ...ProductFields, barcodes: z.array(BarcodeBody).default([]) });

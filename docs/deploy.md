@@ -5,7 +5,8 @@ Một VPS (2 vCPU, 4 GB RAM là dư cho 1–5 cửa hàng), Docker Compose, HTTP
 ```
 Internet ──► Caddy :443 ─┬─ quanly.example.com/api/*  ──► api (NestJS + worker nền)
                          ├─ quanly.example.com/*      ──► admin (Next.js)
-                         └─ pos.example.com           ──► pos (PWA tĩnh, nginx)
+                         ├─ pos.example.com           ──► pos (PWA tĩnh, nginx)
+                         └─ example.com               ──► shop (website bán hàng, Next.js)
             api ──► postgres (dữ liệu) · redis (BullMQ) · nhà cung cấp HĐĐT (HTTPS)
             backup ──► pg_dump hằng ngày 2h sáng → ./backups
 ```

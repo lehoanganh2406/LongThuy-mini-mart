@@ -16,6 +16,7 @@
     "test:db": "pnpm --filter api test:db",
     "db:seed": "pnpm --filter api db:seed",
     "test": "pnpm --filter api test",
-    "db:reset": "pnpm --filter api db:reset"
+    "db:reset": "pnpm --filter api db:reset",
+    "dev:shop": "pnpm --filter shop dev"
   }
 }
