@@ -10,6 +10,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/admin/package.json apps/admin/
 COPY apps/pos/package.json apps/pos/
+COPY apps/shop/package.json apps/shop/
 RUN pnpm install --frozen-lockfile --filter api...
 COPY apps/api apps/api
 RUN pnpm --filter api build
@@ -20,6 +21,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/admin/package.json apps/admin/
 COPY apps/pos/package.json apps/pos/
+COPY apps/shop/package.json apps/shop/
 RUN pnpm install --frozen-lockfile --prod --filter api...
 
 # ---- image chạy
