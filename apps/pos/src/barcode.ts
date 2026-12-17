@@ -113,6 +113,16 @@ export function normalizeText(s: string): string {
 }
 
 /** Tìm theo tên / SKU / mã vạch: mỗi quy cách (barcode) là một lựa chọn riêng. */
+/** Mọi cách bán một mặt hàng: quy cách nhỏ trước (lon trước thùng); hàng không mã vạch → đơn vị cơ sở. */
+function hitsOf(item: CatalogItem): ScanHit[] {
+  if (item.barcodes.length === 0) {
+    return [{ item, barcodeId: null, unitName: item.baseUnit, unitFactor: '1.000', unitPrice: item.price }];
+  }
+  return [...item.barcodes]
+    .sort((a, b) => toMilli(a.unitFactor) - toMilli(b.unitFactor))
+    .map((b) => ({ item, barcodeId: b.id, unitName: b.unitName, unitFactor: b.unitFactor, unitPrice: b.price }));
+}
+
 export function searchCatalog(index: CatalogIndex, query: string, limit = 50): ScanHit[] {
   const q = normalizeText(query);
   if (!q) return [];
@@ -121,16 +131,23 @@ export function searchCatalog(index: CatalogIndex, query: string, limit = 50): S
   for (const item of index.items) {
     const hay = `${normalizeText(item.name)} ${item.sku.toLowerCase()} ${item.barcodes.map((b) => b.barcode).join(' ')}`;
     if (!words.every((w) => hay.includes(w))) continue;
-    if (item.barcodes.length === 0) {
-      out.push({ item, barcodeId: null, unitName: item.baseUnit, unitFactor: '1.000', unitPrice: item.price });
-    } else {
-      // quy cách nhỏ trước (lon trước thùng)
-      const sorted = [...item.barcodes].sort((a, b) => toMilli(a.unitFactor) - toMilli(b.unitFactor));
-      for (const b of sorted) {
-        out.push({ item, barcodeId: b.id, unitName: b.unitName, unitFactor: b.unitFactor, unitPrice: b.price });
-      }
-    }
+    out.push(...hitsOf(item));
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/** Danh sách nhóm hàng kèm số mặt hàng (để duyệt khi chưa gõ gì). */
+export function catalogCategories(index: CatalogIndex): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const item of index.items) {
+    const c = item.category ?? 'Khác';
+    counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+}
+
+/** Mọi mặt hàng của một nhóm — chỉ quy cách nhỏ nhất, để danh sách gọn. */
+export function browseCategory(index: CatalogIndex, category: string): ScanHit[] {
+  return index.items.filter((i) => (i.category ?? 'Khác') === category).map((i) => hitsOf(i)[0]);
 }

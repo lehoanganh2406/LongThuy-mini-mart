@@ -12,6 +12,10 @@ describe('Gợi ý nhập hàng', () => {
     assert.equal(r.suggestQty, 10);
     assert.ok(r.reasons.some((x) => x.includes('hết hạn')));
   });
+  it('tồn trên điểm đặt hàng (dù chưa đầy kệ) → chưa gợi ý', () => {
+    // điểm đặt hàng = 10×2 + 20 = 40; tồn 50 > 40 → chưa cần đặt, dù mức mục tiêu là 110
+    assert.equal(reorderSuggestion({ avgDaily: 10, usableStock: 50, expiringBeforeArrival: 0, minStock: 20, leadTimeDays: 2, coverDays: 7 }).suggestQty, 0);
+  });
   it('đủ hàng → không gợi ý', () => {
     assert.equal(reorderSuggestion({ avgDaily: 1, usableStock: 100, expiringBeforeArrival: 0, minStock: 5, leadTimeDays: 2, coverDays: 7 }).suggestQty, 0);
   });
@@ -36,9 +40,17 @@ describe('Gợi ý xả hàng', () => {
     // đến ngày 2 bán 8 → lô 'truoc' dư 2; đến ngày 6 bán 24 tổng, tồn cộng dồn 30 → dư 6, đã tính 2 → lô 'sau' dư 4
     assert.deepEqual(r.map((x) => [x.lotId, x.atRiskQty]), [['truoc', 2], ['sau', 4]]);
   });
+  it('hết hạn hôm nay → giảm 50% bán nốt trong ngày', () => {
+    const [r] = clearanceSuggestions([{ lotId: 'a', quantity: 3, daysLeft: 0 }], 1);
+    assert.equal(r.discountPercent, 50);
+  });
   it('đã hết hạn → đề xuất hủy, không giảm giá', () => {
     const [r] = clearanceSuggestions([{ lotId: 'a', quantity: 3, daysLeft: -1 }], 1);
     assert.equal(r.discountPercent, 0);
     assert.match(r.reason, /hủy/);
+  });
+  it('hàng cân giữ số lẻ, không làm tròn lên 1 kg', () => {
+    const [r] = clearanceSuggestions([{ lotId: 'a', quantity: 0.225, daysLeft: 0 }], 0.1);
+    assert.equal(r.atRiskQty, 0.225);
   });
 });

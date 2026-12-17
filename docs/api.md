@@ -14,7 +14,9 @@ Vai trò theo cửa hàng: `owner`, `manager`, `cashier`, `stock_keeper`.
 ## Danh mục
 | Method | Đường dẫn | Quyền |
 |---|---|---|
-| GET | `/products?q=&limit=&offset=` | đã đăng nhập |
+| GET | `/categories` | đã đăng nhập — `[{ id, name, productCount }]` |
+| POST | `/categories` | owner, manager — `{ name }` |
+| GET | `/products?q=&categoryId=&limit=&offset=` | đã đăng nhập |
 | GET | `/products/:id` | đã đăng nhập |
 | POST | `/products` | owner, manager — kèm `barcodes[]` (quy cách: `unitName`, `unitFactor`, `salePrice`) |
 | PATCH | `/products/:id` | owner, manager |
@@ -44,7 +46,7 @@ Vai trò theo cửa hàng: `owner`, `manager`, `cashier`, `stock_keeper`.
 ## Bán hàng (POS)
 | Method | Đường dẫn | Quyền |
 |---|---|---|
-| GET | `/stores/:storeId/pos/catalog` | mọi vai trò — toàn bộ danh mục + giá áp dụng, để POS cache offline |
+| GET | `/stores/:storeId/pos/catalog` | mọi vai trò — toàn bộ danh mục + giá áp dụng + `category` (tên nhóm), để POS cache offline |
 | POST | `/stores/:storeId/shifts` | owner, manager, cashier — `{ id (uuid POS sinh), deviceId, openingCash }`; idempotent; 409 `SHIFT_ALREADY_OPEN` kèm `shift` |
 | GET | `/stores/:storeId/shifts/current?deviceId=` | `{ shift: Shift \| null }` |
 | GET | `/shifts/:id/summary` | `{ shift, orders:{completed,voided}, revenue, byMethod:{cash,...}, expectedCash }` |

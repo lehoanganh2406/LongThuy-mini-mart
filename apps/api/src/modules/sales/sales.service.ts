@@ -130,14 +130,14 @@ export class SalesService {
   }
 
   /** Chốt ca: thu ngân nhập tiền đếm được; hệ thống tính tiền dự kiến và chênh lệch. */
-  async closeShift(user: AuthUser, shiftId: string, input: { countedCash: number; note?: string }) {
+  async closeShift(user: AuthUser, shiftId: string, input: { countedCash: number; note?: string; closedAt?: Date }) {
     const summary = await this.shiftSummary(user.tenantId, shiftId);
     return this.db.transaction(async (tx) => {
       const [locked] = await tx.select().from(shifts).where(eq(shifts.id, shiftId)).for('update');
       if (locked.status !== 'open') throw new ConflictException('Ca đã chốt');
       const [closed] = await tx
         .update(shifts)
-        .set({ status: 'closed', closedAt: new Date(), expectedCash: summary.expectedCash, countedCash: input.countedCash, note: input.note })
+        .set({ status: 'closed', closedAt: input.closedAt ?? new Date(), expectedCash: summary.expectedCash, countedCash: input.countedCash, note: input.note })
         .where(eq(shifts.id, shiftId))
         .returning();
       const difference = input.countedCash - summary.expectedCash;
@@ -146,6 +146,7 @@ export class SalesService {
           tenantId: user.tenantId, storeId: closed.storeId, userId: user.userId,
           action: 'shift.cash_difference', entityType: 'shift', entityId: shiftId,
           data: { expected: summary.expectedCash, counted: input.countedCash, difference },
+          ...(input.closedAt && { occurredAt: input.closedAt }),
         });
       }
       return { ...summary, shift: closed, difference };
@@ -285,8 +286,11 @@ export class SalesService {
     return { lines, subtotal, discountTotal, total };
   }
 
-  /** Hủy đơn: hoàn kho đúng lô đã trừ, phát sự kiện OrderVoided (invoicing xử lý hóa đơn). */
-  async voidOrder(user: AuthUser, orderId: string, reason: string, assertAccess: (storeId: string) => Promise<unknown>) {
+  /**
+   * Hủy đơn: hoàn kho đúng lô đã trừ, phát sự kiện OrderVoided (invoicing xử lý hóa đơn).
+   * `at`: thời điểm hủy thực tế (mặc định bây giờ) — dùng khi ghi nhận thao tác đã xảy ra trước đó.
+   */
+  async voidOrder(user: AuthUser, orderId: string, reason: string, assertAccess: (storeId: string) => Promise<unknown>, at?: Date) {
     return this.db.transaction(async (tx) => {
       const [order] = await tx
         .select()
@@ -299,16 +303,17 @@ export class SalesService {
 
       const [voided] = await tx
         .update(orders)
-        .set({ status: 'voided', voidedAt: new Date(), voidReason: reason })
+        .set({ status: 'voided', voidedAt: at ?? new Date(), voidReason: reason })
         .where(eq(orders.id, orderId))
         .returning();
       await this.inventory.reverseIssue(tx, {
         tenantId: user.tenantId, storeId: order.storeId, refType: 'order', refId: orderId,
-        type: 'sale_return', note: `Hủy đơn ${order.orderNo}: ${reason}`, createdBy: user.userId,
+        type: 'sale_return', note: `Hủy đơn ${order.orderNo}: ${reason}`, createdBy: user.userId, occurredAt: at,
       });
       await tx.insert(auditLogs).values({
         tenantId: user.tenantId, storeId: order.storeId, userId: user.userId,
         action: 'order.void', entityType: 'order', entityId: orderId, data: { orderNo: order.orderNo, total: order.total, reason },
+        ...(at && { occurredAt: at }),
       });
       await this.outbox.add(tx, {
         aggregateType: 'order', aggregateId: orderId, eventType: ORDER_VOIDED,

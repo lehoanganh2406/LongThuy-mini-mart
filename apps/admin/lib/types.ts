@@ -46,6 +46,12 @@ export interface ProductDetail extends Product {
   barcodes: Barcode[];
 }
 
+export interface Category {
+  id: string;
+  name: string;
+  productCount: number;
+}
+
 export interface PosCatalog {
   version: string;
   items: { id: string; price: number }[];

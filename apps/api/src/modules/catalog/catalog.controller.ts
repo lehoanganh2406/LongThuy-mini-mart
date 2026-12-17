@@ -32,6 +32,7 @@ const ProductFields = {
 const CreateProductBody = z.object({ ...ProductFields, barcodes: z.array(BarcodeBody).default([]) });
 const UpdateProductBody = z.object(ProductFields).partial().extend({ isActive: z.boolean().optional() });
 const StorePriceBody = z.object({ salePrice: money });
+const CategoryBody = z.object({ name: z.string().min(1).max(100) });
 
 const CATALOG_EDITORS = ['owner', 'manager'] as const;
 
@@ -42,14 +43,27 @@ export class CatalogController {
     @Inject(StoreAccessService) private readonly access: StoreAccessService,
   ) {}
 
+  @Get('categories')
+  categories(@CurrentUser() user: AuthUser) {
+    return this.catalog.categories(user.tenantId);
+  }
+
+  @Post('categories')
+  async createCategory(@CurrentUser() user: AuthUser, @Body(new ZodPipe(CategoryBody)) body: z.infer<typeof CategoryBody>) {
+    await this.access.assertAnyStore(user, [...CATALOG_EDITORS]);
+    return this.catalog.createCategory(user.tenantId, body.name);
+  }
+
   @Get('products')
   list(
     @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
+    @Query('categoryId') categoryId?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
-    return this.catalog.list(user.tenantId, { q, limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
+    const cat = categoryId ? z.uuid().parse(categoryId) : undefined;
+    return this.catalog.list(user.tenantId, { q, categoryId: cat, limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
   }
 
   @Get('products/:id')

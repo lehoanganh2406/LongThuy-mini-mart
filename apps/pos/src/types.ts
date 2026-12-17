@@ -32,6 +32,8 @@ export interface CatalogItem {
   soldByWeight: boolean;
   tracksExpiry: boolean;
   pluCode: string | null;
+  /** Tên nhóm hàng (null nếu chưa phân nhóm; bản cache cũ có thể thiếu trường này) */
+  category?: string | null;
   barcodes: CatalogBarcode[];
 }
 

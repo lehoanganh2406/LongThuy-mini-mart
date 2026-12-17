@@ -47,12 +47,14 @@ Yêu cầu: Node 22+, pnpm, Docker Desktop.
 cp .env.example .env
 pnpm install
 pnpm db:up          # Postgres + Redis
-pnpm db:migrate     # tạo bảng
-pnpm db:seed        # dữ liệu demo
+pnpm db:reset       # tạo bảng + dữ liệu mẫu (~25 giây)
 pnpm dev            # api :3001 · admin :3000 · pos :5173
 ```
 
-Đăng nhập demo: cửa hàng `demo`, `admin` / `admin123` (chủ) hoặc `thungan` / `thungan123` (thu ngân).
+**Dữ liệu mẫu** như một siêu thị mini đang chạy thật: 220 mặt hàng / 16 nhóm (sữa, nước ngọt, bia, mì gói, gia vị, bánh kẹo, rau thịt tươi bán theo cân, hóa phẩm…), quy cách lốc/thùng, và **30 ngày hoạt động mô phỏng**: nhập hàng theo mức tồn mục tiêu, ~100 đơn/ngày trên 2 quầy, chốt ca, hủy hàng hết hạn mỗi sáng (hao hụt ~2% doanh thu), hóa đơn điện tử đã phát hành. Giá là giá tham khảo, mã vạch là mã giả (đầu 893, số kiểm tra hợp lệ). Tùy chọn: `pnpm db:reset -- --days 60 --orders 150`.
+
+Đăng nhập (cửa hàng `demo`): `admin`/`admin123` (chủ) · `quanly`/`quanly123` · `thungan`/`thungan123` · `thukho`/`thukho123`.
+Quét thử ở POS: `8930000000019` (sữa hộp), `8930000000033` (thùng 48), `2010001012344` (mã cân 1,234 kg thịt ba rọi).
 
 ## Test
 

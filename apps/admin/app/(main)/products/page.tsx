@@ -7,13 +7,16 @@ import { Badge, Empty, ErrorState, Loading, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatMoney, formatQty } from '@/lib/format';
 import { useApi, useDebounced } from '@/lib/useApi';
-import type { PosCatalog, Product } from '@/lib/types';
+import type { Category, PosCatalog, Product } from '@/lib/types';
 
 const PAGE = 50;
 
 export default function ProductsPage() {
   const { storeId, canManage } = useSession();
   const [q, setQ] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const categories = useApi(() => api<Category[]>('/categories'), []);
+  const categoryName = useMemo(() => new Map(categories.data?.map((c) => [c.id, c.name]) ?? []), [categories.data]);
   const dq = useDebounced(q);
   const [items, setItems] = useState<Product[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -30,7 +33,7 @@ export default function ProductsPage() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await api<Product[]>('/products', { query: { q: dq, limit: PAGE, offset } });
+      const rows = await api<Product[]>('/products', { query: { q: dq, categoryId, limit: PAGE, offset } });
       setItems((xs) => (offset === 0 ? rows : [...xs, ...rows]));
       setHasMore(rows.length === PAGE);
     } catch (e) {
@@ -43,7 +46,7 @@ export default function ProductsPage() {
   useEffect(() => {
     load(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dq, tick]);
+  }, [dq, categoryId, tick]);
 
   return (
     <>
@@ -60,6 +63,14 @@ export default function ProductsPage() {
       />
       <div className="toolbar">
         <input className="search" placeholder="Tìm theo tên hoặc mã SKU…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} aria-label="Lọc theo nhóm hàng">
+          <option value="">Tất cả nhóm hàng</option>
+          {categories.data?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name} ({c.productCount})
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="card no-pad">
@@ -76,6 +87,7 @@ export default function ProductsPage() {
                 <tr>
                   <th>SKU</th>
                   <th>Tên sản phẩm</th>
+                  <th>Nhóm</th>
                   <th>ĐVT</th>
                   <th className="num">Giá bán</th>
                   <th className="num">Giá tại CH</th>
@@ -94,6 +106,7 @@ export default function ProductsPage() {
                       <td>
                         <strong>{p.name}</strong>
                       </td>
+                      <td className="muted">{(p.categoryId && categoryName.get(p.categoryId)) || '—'}</td>
                       <td>{p.baseUnit}</td>
                       <td className="num">{formatMoney(p.salePrice)}</td>
                       <td className="num">

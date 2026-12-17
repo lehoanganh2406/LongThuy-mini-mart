@@ -774,3 +774,14 @@ button.pill {
     word-break: break-all;
   }
 }
+
+/* Duyệt theo nhóm hàng trong ô tìm kiếm (F2) */
+.category-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+.category-chips .chip {
+  border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 6px 12px;
+  font-size: 14px; cursor: pointer; color: #334155;
+}
+.category-chips .chip small { color: #94a3b8; margin-left: 4px; }
+.category-chips .chip:hover { border-color: #0f766e; }
+.category-chips .chip.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+.category-chips .chip.active small { color: #ccfbf1; }

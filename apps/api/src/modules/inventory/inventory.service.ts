@@ -170,7 +170,7 @@ export class InventoryService {
    */
   async reverseIssue(
     tx: Tx,
-    p: { tenantId: string; storeId: string; refType: string; refId: string; type: 'sale_return' | 'transfer_in'; note?: string; createdBy?: string },
+    p: { tenantId: string; storeId: string; refType: string; refId: string; type: 'sale_return' | 'transfer_in'; note?: string; createdBy?: string; occurredAt?: Date },
   ) {
     const original = await tx
       .select()
@@ -184,7 +184,7 @@ export class InventoryService {
         ),
       );
     if (original.length === 0) return 0;
-    const now = new Date();
+    const now = p.occurredAt ?? new Date();
     await tx.insert(stockMovements).values(
       original.map((m) => ({
         tenantId: m.tenantId,
@@ -268,7 +268,7 @@ export class InventoryService {
   // ---------------------------------------------------------------------------
 
   /** Hủy hàng hết hạn / hư hỏng từ MỘT LÔ CỤ THỂ (không theo FEFO). */
-  async writeOff(user: AuthUser, storeId: string, body: { lotId: string; quantity: string | number; reason: string }) {
+  async writeOff(user: AuthUser, storeId: string, body: { lotId: string; quantity: string | number; reason: string; occurredAt?: Date }) {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ quantity: stockBalances.quantity, productId: stockBalances.productId, unitCost: lots.unitCost })
@@ -294,12 +294,13 @@ export class InventoryService {
         unitCost: row.unitCost,
         note: body.reason,
         createdBy: user.userId,
-        occurredAt: new Date(),
+        occurredAt: body.occurredAt ?? new Date(),
       });
       await tx.insert(auditLogs).values({
         tenantId: user.tenantId,
         storeId,
         userId: user.userId,
+        ...(body.occurredAt && { occurredAt: body.occurredAt }),
         action: 'stock.write_off',
         entityType: 'lot',
         entityId: body.lotId,

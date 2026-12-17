@@ -7,7 +7,8 @@ import { useToast } from '@/components/Toast';
 import { Field, InfoBox, Loading } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { formatMoney, formatQty, parseNum } from '@/lib/format';
-import type { Barcode, ProductDetail } from '@/lib/types';
+import type { Barcode, Category, ProductDetail } from '@/lib/types';
+import { useApi } from '@/lib/useApi';
 
 interface BarcodeDraft {
   barcode: string;
@@ -17,6 +18,7 @@ interface BarcodeDraft {
 }
 
 interface FormState {
+  categoryId: string;
   sku: string;
   name: string;
   baseUnit: string;
@@ -32,6 +34,7 @@ interface FormState {
 }
 
 const EMPTY: FormState = {
+  categoryId: '',
   sku: '',
   name: '',
   baseUnit: '',
@@ -50,6 +53,7 @@ const emptyBarcode = (): BarcodeDraft => ({ barcode: '', unitName: '', unitFacto
 
 function fromProduct(p: ProductDetail): FormState {
   return {
+    categoryId: p.categoryId ?? '',
     sku: p.sku,
     name: p.name,
     baseUnit: p.baseUnit,
@@ -73,6 +77,7 @@ interface Props {
 }
 
 export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Props) {
+  const categories = useApi(() => api<Category[]>('/categories'), []);
   const { storeId, store, canManage } = useSession();
   const toast = useToast();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -135,6 +140,7 @@ export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Pr
     setError(null);
     setSaving(true);
     const body = {
+      categoryId: form.categoryId || null,
       sku: form.sku.trim(),
       name: form.name.trim(),
       baseUnit: form.baseUnit.trim(),
@@ -213,6 +219,16 @@ export function ProductFormModal({ productId, storePrice, onClose, onSaved }: Pr
               </Field>
               <Field label="Tên sản phẩm" required className="span-2">
                 <input value={form.name} onChange={(e) => set('name', e.target.value)} />
+              </Field>
+              <Field label="Nhóm hàng">
+                <select value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
+                  <option value="">— Chưa phân nhóm —</option>
+                  {categories.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </Field>
               <Field label="Đơn vị cơ sở" required hint="Đơn vị nhỏ nhất để tính tồn: lon, hộp, kg…">
                 <input value={form.baseUnit} onChange={(e) => set('baseUnit', e.target.value)} />

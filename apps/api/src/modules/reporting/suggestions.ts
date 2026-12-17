@@ -17,14 +17,21 @@ export interface ReorderSuggestion {
   reasons: string[];
 }
 
+/**
+ * Mô hình (s, S) chuẩn của quản lý tồn kho:
+ *  - Điểm đặt hàng s = bán TB × số ngày chờ hàng + tồn tối thiểu. Tồn còn dùng được > s → chưa cần nhập.
+ *  - Khi chạm s: nhập bù lên mức S = bán TB × (chờ hàng + dự trữ) + tồn tối thiểu.
+ * Nhờ vậy danh sách chỉ gồm hàng THẬT SỰ cần đặt hôm nay, không phải mọi thứ "chưa đầy kệ".
+ */
 export function reorderSuggestion(i: ReorderInput): ReorderSuggestion {
+  const reorderPoint = i.avgDaily * i.leadTimeDays + i.minStock;
   const need = i.avgDaily * (i.leadTimeDays + i.coverDays) + i.minStock;
-  const suggestQty = Math.max(0, Math.ceil(need - i.usableStock));
+  const suggestQty = i.usableStock > reorderPoint ? 0 : Math.max(0, Math.ceil(need - i.usableStock));
   const reasons: string[] = [];
   if (suggestQty > 0) {
     reasons.push(
-      `Bán TB ${round(i.avgDaily)}/ngày × (${i.leadTimeDays} ngày chờ hàng + ${i.coverDays} ngày dự trữ) + tồn tối thiểu ${round(i.minStock)} = cần ${round(need)}`,
-      `Tồn còn dùng được ${round(i.usableStock)}`,
+      `Tồn còn dùng được ${round(i.usableStock)} ≤ điểm đặt hàng ${round(reorderPoint)} (bán ${round(i.avgDaily)}/ngày × ${i.leadTimeDays} ngày chờ hàng + tồn tối thiểu ${round(i.minStock)})`,
+      `Nhập bù lên ${round(need)} = đủ bán ${i.leadTimeDays} ngày chờ + ${i.coverDays} ngày dự trữ + tồn tối thiểu`,
     );
     if (i.expiringBeforeArrival > 0) {
       reasons.push(`Không tính ${round(i.expiringBeforeArrival)} sẽ hết hạn trước khi hàng mới về`);
@@ -62,15 +69,19 @@ export function clearanceSuggestions(lots: LotRisk[], avgDaily: number): Clearan
     const atRisk = Math.min(lot.quantity, Math.max(0, atRiskTotal - alreadyAtRisk));
     alreadyAtRisk += atRisk;
     if (atRisk > 0) {
-      const discountPercent = lot.daysLeft <= 0 ? 0 : lot.daysLeft <= 1 ? 50 : lot.daysLeft <= 3 ? 30 : 15;
+      // < 0: đã hết hạn → hủy; 0: hết hạn cuối ngày hôm nay → giảm sâu để bán nốt
+      const discountPercent = lot.daysLeft < 0 ? 0 : lot.daysLeft <= 1 ? 50 : lot.daysLeft <= 3 ? 30 : 15;
       out.push({
         lotId: lot.lotId,
-        atRiskQty: Math.ceil(atRisk),
+        // hàng cân (số lẻ) giữ 3 chữ số; hàng đếm cái làm tròn lên
+        atRiskQty: Number.isInteger(lot.quantity) ? Math.ceil(atRisk) : Math.round(atRisk * 1000) / 1000,
         discountPercent,
         reason:
-          lot.daysLeft <= 0
+          lot.daysLeft < 0
             ? 'Đã hết hạn — cần hủy hoặc trả NCC'
-            : `Còn ${lot.daysLeft} ngày, với tốc độ bán ${round(avgDaily)}/ngày dự kiến tồn ${Math.ceil(atRisk)} khi hết hạn`,
+            : lot.daysLeft === 0
+              ? `Hết hạn hôm nay — giảm giá bán nốt, tốc độ bán ${round(avgDaily)}/ngày`
+              : `Còn ${lot.daysLeft} ngày, với tốc độ bán ${round(avgDaily)}/ngày dự kiến tồn ${round(atRisk)} khi hết hạn`,
       });
     }
   }

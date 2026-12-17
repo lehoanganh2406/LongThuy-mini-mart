@@ -1,6 +1,9 @@
-/** F2 — tìm hàng theo tên / SKU / mã vạch (offline từ danh mục cache). ↑↓ chọn, Enter thêm. */
+/**
+ * F2 — tìm hàng theo tên / SKU / mã vạch (offline từ danh mục cache). ↑↓ chọn, Enter thêm.
+ * Chưa gõ gì → duyệt theo nhóm hàng (tiện cho hàng không mã vạch: bánh mì, rau, đá…).
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { searchCatalog, type ScanHit } from '../barcode';
+import { browseCategory, catalogCategories, searchCatalog, type ScanHit } from '../barcode';
 import { catalogStore } from '../catalog';
 import { formatVnd } from '../money';
 import { useStore } from '../store';
@@ -12,10 +15,15 @@ export function SearchModal(props: { initial: string; onPick: (hit: ScanHit) => 
   const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const results = useMemo(() => searchCatalog(index, q), [index, q]);
+  const [category, setCategory] = useState<string | null>(null);
+  const categories = useMemo(() => catalogCategories(index), [index]);
+  const results = useMemo(
+    () => (q.trim() ? searchCatalog(index, q) : category ? browseCategory(index, category) : []),
+    [index, q, category],
+  );
 
   useEffect(() => inputRef.current?.focus(), []);
-  useEffect(() => setSel(0), [q]);
+  useEffect(() => setSel(0), [q, category]);
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
@@ -41,6 +49,23 @@ export function SearchModal(props: { initial: string; onPick: (hit: ScanHit) => 
           }
         }}
       />
+      {!q.trim() && (
+        <div className="category-chips">
+          {categories.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              className={`chip ${category === c.name ? 'active' : ''}`}
+              onClick={() => {
+                setCategory(category === c.name ? null : c.name);
+                inputRef.current?.focus();
+              }}
+            >
+              {c.name} <small>{c.count}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="search-results" ref={listRef}>
         {q && results.length === 0 && <p className="muted">Không tìm thấy hàng phù hợp.</p>}
         {results.map((r, i) => (

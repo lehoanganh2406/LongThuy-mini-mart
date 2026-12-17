@@ -1,9 +1,9 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, ilike, or } from 'drizzle-orm';
+import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../infra/database/database.module';
 import { isPgError, PG_UNIQUE_VIOLATION } from '../../common/pg-errors';
 import { fromMilli, toMilli } from '../../common/quantity';
-import { productBarcodes, products, storeProductPrices } from './catalog.schema';
+import { categories, productBarcodes, products, storeProductPrices } from './catalog.schema';
 import { parseScaleBarcode } from './scale-barcode';
 
 export interface BarcodeInput {
@@ -116,7 +116,27 @@ export class CatalogService {
     return { storeId, productId, salePrice };
   }
 
-  list(tenantId: string, opts: { q?: string; limit?: number; offset?: number }) {
+  /** Nhóm hàng kèm số sản phẩm đang bán. */
+  categories(tenantId: string) {
+    return this.db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        productCount: sql<number>`count(${products.id}) filter (where ${products.isActive})::int`,
+      })
+      .from(categories)
+      .leftJoin(products, eq(products.categoryId, categories.id))
+      .where(eq(categories.tenantId, tenantId))
+      .groupBy(categories.id)
+      .orderBy(asc(categories.name));
+  }
+
+  async createCategory(tenantId: string, name: string) {
+    const [row] = await this.db.insert(categories).values({ tenantId, name }).returning();
+    return row;
+  }
+
+  list(tenantId: string, opts: { q?: string; categoryId?: string; limit?: number; offset?: number }) {
     const q = opts.q?.trim();
     return this.db
       .select()
@@ -125,6 +145,7 @@ export class CatalogService {
         and(
           eq(products.tenantId, tenantId),
           q ? or(ilike(products.name, `%${q}%`), ilike(products.sku, `%${q}%`)) : undefined,
+          opts.categoryId ? eq(products.categoryId, opts.categoryId) : undefined,
         ),
       )
       .orderBy(asc(products.name))
@@ -213,9 +234,10 @@ export class CatalogService {
    */
   async posCatalog(tenantId: string, storeId: string) {
     const rows = await this.db
-      .select({ product: products, storePrice: storeProductPrices.salePrice })
+      .select({ product: products, storePrice: storeProductPrices.salePrice, category: categories.name })
       .from(products)
       .leftJoin(storeProductPrices, and(eq(storeProductPrices.productId, products.id), eq(storeProductPrices.storeId, storeId)))
+      .leftJoin(categories, eq(categories.id, products.categoryId))
       .where(and(eq(products.tenantId, tenantId), eq(products.isActive, true)))
       .orderBy(asc(products.name));
     const codes = await this.db.select().from(productBarcodes).where(eq(productBarcodes.tenantId, tenantId));
@@ -223,11 +245,11 @@ export class CatalogService {
     for (const c of codes) byProduct.set(c.productId, [...(byProduct.get(c.productId) ?? []), c]);
 
     let version = 0;
-    const items = rows.map(({ product: p, storePrice }) => {
+    const items = rows.map(({ product: p, storePrice, category }) => {
       version = Math.max(version, p.updatedAt.getTime());
       const price = storePrice ?? p.salePrice;
       return {
-        id: p.id, sku: p.sku, name: p.name, baseUnit: p.baseUnit, price, vatRate: p.vatRate,
+        id: p.id, sku: p.sku, name: p.name, baseUnit: p.baseUnit, price, vatRate: p.vatRate, category: category ?? null,
         soldByWeight: p.soldByWeight, tracksExpiry: p.tracksExpiry, pluCode: p.pluCode,
         barcodes: (byProduct.get(p.id) ?? []).map((b) => ({
           id: b.id, barcode: b.barcode, unitName: b.unitName, unitFactor: b.unitFactor,

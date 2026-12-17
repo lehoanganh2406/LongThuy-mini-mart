@@ -15,6 +15,7 @@
     "db:migrate": "pnpm --filter api db:migrate",
     "test:db": "pnpm --filter api test:db",
     "db:seed": "pnpm --filter api db:seed",
-    "test": "pnpm --filter api test"
+    "test": "pnpm --filter api test",
+    "db:reset": "pnpm --filter api db:reset"
   }
 }
