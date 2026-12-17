@@ -4,3 +4,6 @@ packages:
 # Gói phụ thuộc được phép chạy script cài đặt (pnpm chặn mặc định)
 allowBuilds:
   esbuild: true
+  # Phần tăng tốc native tùy chọn của BullMQ (msgpackr) — không có thì dùng bản JS thuần.
+  # Tắt để build được trên Alpine không cần công cụ biên dịch.
+  msgpackr-extract: false

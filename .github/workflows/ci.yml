@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: minimart, POSTGRES_PASSWORD: minimart, POSTGRES_DB: minimart }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U minimart" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql://minimart:minimart@localhost:5432/minimart
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 12 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Test tích hợp (PostgreSQL thật)
+        run: pnpm test
+      - name: Test ràng buộc sổ kho (SQL)
+        run: psql "postgresql://minimart:minimart@localhost:5432/minimart_test" -v ON_ERROR_STOP=1 -q -f apps/api/test/db/stock-ledger.test.sql

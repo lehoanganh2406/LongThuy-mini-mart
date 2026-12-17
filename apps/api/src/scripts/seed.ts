@@ -12,7 +12,11 @@ import { CatalogService } from '../modules/catalog/catalog.service';
 import { InventoryService } from '../modules/inventory/inventory.service';
 import { PurchasingService } from '../modules/purchasing/purchasing.service';
 
-process.loadEnvFile('../../.env');
+try {
+  process.loadEnvFile('../../.env');
+} catch {
+  /* dùng biến môi trường */
+}
 
 /** Thêm số kiểm tra EAN-13 cho 12 chữ số đầu. */
 function ean13(first12: string) {

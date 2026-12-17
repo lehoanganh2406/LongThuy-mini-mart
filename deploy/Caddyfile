@@ -1,0 +1,15 @@
+# Trang quản lý + API trên cùng tên miền; POS trên tên miền riêng.
+{$DOMAIN} {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy admin:3000
+	}
+}
+
+{$POS_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy pos:80
+}

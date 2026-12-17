@@ -1,0 +1,103 @@
+# Production: 1 VPS, Docker Compose. Xem docs/deploy.md
+#   cp deploy/.env.prod.example .env.prod  (sửa giá trị)
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: Asia/Ho_Chi_Minh
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+    logging: *logging
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      API_PORT: 3001
+      JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      CORS_ORIGINS: https://${DOMAIN},https://${POS_DOMAIN}
+      INVOICE_PROVIDER: ${INVOICE_PROVIDER:-fake}
+      TZ: Asia/Ho_Chi_Minh
+    logging: *logging
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args: { NEXT_PUBLIC_API_URL: "https://${DOMAIN}/api" }
+    restart: unless-stopped
+    depends_on: [api]
+    logging: *logging
+
+  pos:
+    build:
+      context: .
+      dockerfile: apps/pos/Dockerfile
+      args: { VITE_API_URL: "https://${DOMAIN}/api" }
+    restart: unless-stopped
+    logging: *logging
+
+  # HTTPS tự động (Let's Encrypt)
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      POS_DOMAIN: ${POS_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, admin, pos]
+    logging: *logging
+
+  # Sao lưu DB hằng ngày lúc 2h sáng, giữ 14 bản
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - ./deploy/backup.sh:/usr/local/bin/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["sh", "-c", "echo '0 2 * * * /usr/local/bin/backup.sh' | crontab - && crond -f -l 8"]
+    depends_on: [postgres]
+    logging: *logging
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:

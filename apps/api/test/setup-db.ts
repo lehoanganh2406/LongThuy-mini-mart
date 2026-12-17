@@ -6,7 +6,11 @@ import { Client } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 
-process.loadEnvFile(new URL('../../../.env', import.meta.url).pathname);
+try {
+  process.loadEnvFile(new URL('../../../.env', import.meta.url).pathname);
+} catch {
+  /* CI: dùng biến môi trường */
+}
 
 export function testDatabaseUrl() {
   if (process.env.TEST_DATABASE_URL) return process.env.TEST_DATABASE_URL;

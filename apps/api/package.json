@@ -10,7 +10,8 @@
     "db:studio": "drizzle-kit studio",
     "test:db": "docker compose -f ../../docker-compose.yml exec -T postgres psql -U minimart -d minimart_test -q -f - < test/db/stock-ledger.test.sql",
     "db:seed": "tsx src/scripts/seed.ts",
-    "test": "tsx test/setup-db.ts && tsx --test 'test/**/*.test.ts'"
+    "test": "tsx test/setup-db.ts && tsx --test 'test/**/*.test.ts'",
+    "tenant:create": "tsx src/scripts/create-tenant.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

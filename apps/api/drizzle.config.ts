@@ -1,6 +1,10 @@
 import { defineConfig } from 'drizzle-kit';
 // Node ≥ 20.12 đọc .env sẵn, không cần dotenv
-process.loadEnvFile('../../.env');
+try {
+  process.loadEnvFile('../../.env');
+} catch {
+  /* CI / Docker: biến môi trường được truyền trực tiếp */
+}
 
 export default defineConfig({
   dialect: 'postgresql',
